@@ -61,6 +61,26 @@ export async function createServer(id: string) {
 	}
 }
 
+// removes a server and its online player rows, so it disappears from the player list and /online
+export async function deleteServer(id: string): Promise<boolean> {
+	let conn
+
+	try {
+		conn = await pool.getConnection()
+		await conn.beginTransaction()
+		await conn.query('DELETE FROM online_players WHERE server = ?', [id])
+		const result = await conn.query('DELETE FROM servers WHERE id = ?', [id])
+		await conn.commit()
+		return result.affectedRows > 0
+	} catch (err) {
+		if (conn) await conn.rollback()
+		log.error(`Error deleting server: ${err}`)
+		return false
+	} finally {
+		if (conn) conn.release()
+	}
+}
+
 export async function updateServer(id: string, newServer: db_server) {
 	try {
 		await pool.query(
@@ -72,7 +92,8 @@ export async function updateServer(id: string, newServer: db_server) {
            port = ?,
            user = ?,
            pass = ?,
-           currently_online = ?
+           currently_online = ?,
+           type = ?
        WHERE id = ?`,
 			[
 				newServer.name,
@@ -83,6 +104,7 @@ export async function updateServer(id: string, newServer: db_server) {
 				newServer.user,
 				newServer.pass,
 				newServer.currently_online,
+				newServer.type,
 				id
 			]
 		)

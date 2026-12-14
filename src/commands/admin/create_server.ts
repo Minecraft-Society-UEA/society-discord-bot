@@ -7,7 +7,7 @@ import { createServer, db_server, servers_req, updateServer } from '~/utill'
 // the command config pretty simple json there are more option avlible check robo.js docs
 // command name is the file name and if in any folders in the command folders are treated as sub commands
 export const config = createCommandConfig({
-	description: 'list the players currently online',
+	description: 'add a server to the bot (run again to update its details)',
 	contexts: ['Guild'],
 	integrationTypes: ['GuildInstall'],
 	defaultMemberPermissions: PermissionFlagsBits.SendMessages,
@@ -54,6 +54,16 @@ export const config = createCommandConfig({
 			description: 'restapi port',
 			type: 'string',
 			required: true
+		},
+		{
+			name: 'type',
+			description: 'server software (defaults to paper)',
+			type: 'string',
+			required: false,
+			choices: [
+				{ name: 'Paper', value: 'paper' },
+				{ name: 'Fabric', value: 'fabric' }
+			]
 		}
 	]
 } as const)
@@ -65,7 +75,9 @@ export default async (
 	// declaring variables we need
 	const server_id = options.server as string
 
-	const server = (await createServer(server_id)) as db_server
+	// if the server already exists the insert fails (and is logged) and its details are updated instead
+	await createServer(server_id)
+	const server = { id: server_id, currently_online: 0 } as db_server
 
 	server.emoji = options.emoji
 	server.game_port = options.game_port
@@ -74,6 +86,7 @@ export default async (
 	server.pass = options.password
 	server.user = options.user
 	server.port = options.rest_port
+	server.type = (options.type as db_server['type'] | undefined) ?? 'paper'
 
 	await updateServer(server_id, server)
 
