@@ -77,6 +77,7 @@ export default async (interaction: ChatInputCommandInteraction, options: Command
 					'`/admin/server restart` — Restart a server',
 					'`/admin/server stop` — Stop a server',
 					'`/admin/server list` — List all servers and online counts',
+					'`/admin/server delete` — Remove a server from the bot',
 					'`/admin/add-plus-1` — Give someone a plus-1',
 					'`/admin/remove-plus1` — Remove a plus-1',
 					'`/admin/plus1-list` — List active plus-1s',

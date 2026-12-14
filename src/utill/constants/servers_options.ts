@@ -22,16 +22,12 @@ export const servers_req = {
 			value: `094a4a23`
 		},
 		{
-			name: `Event HG`,
-			value: `6d75e064`
+			name: `Event Hub`,
+			value: `827c8691`
 		},
 		{
-			name: `Event HG`,
-			value: `bcfd9927`
-		},
-		{
-			name: `Event Spleef`,
-			value: `c77745c3`
+			name: `Event Hide and Seek`,
+			value: `cf4c507e`
 		}
 	],
 	required: true
@@ -53,10 +49,6 @@ export const servers_non_req = {
 		{
 			name: `Factions`,
 			value: `bd04a936`
-		},
-		{
-			name: `Event Spleef`,
-			value: `c77745c3`
 		}
 	],
 	required: true

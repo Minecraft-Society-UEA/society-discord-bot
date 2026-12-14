@@ -13,10 +13,35 @@ import {
 	fabric_players,
 	player,
 	addPlaytime,
-	getProfileByMcUuid
+	getProfileByMcUuid,
+	EVENT_SERVER_IDS,
+	EVENTS_SECTION_NAME
 } from '~/utill'
 
 const PLAYERS_EMBED_TITLE = '✦ Online Players'
+
+// one heading in the player list: a single server, or every event server combined under "Events"
+export type server_section = {
+	name: string
+	emoji: string
+	servers: db_server[]
+}
+
+// gives each normal server its own section and merges all event servers into one "Events" section
+export function groupServerSections(servers: db_server[]): server_section[] {
+	const sections: server_section[] = []
+	const event_servers: db_server[] = []
+
+	for (const server of servers) {
+		if (EVENT_SERVER_IDS.includes(server.id)) event_servers.push(server)
+		else sections.push({ name: server.name, emoji: server.emoji, servers: [server] })
+	}
+
+	if (event_servers.length > 0) {
+		sections.push({ name: EVENTS_SECTION_NAME, emoji: event_servers[0].emoji, servers: event_servers })
+	}
+	return sections
+}
 
 // player grid: 3 columns of up to 14 chars with 3-space gaps = 48 chars per line,
 // the most that fits in a code block inside an embed without wrapping
@@ -51,11 +76,7 @@ function getPlayersChannel() {
 // deletes every player list message the bot has posted in the channel, including any leftover duplicates
 async function deletePlayersMessages(textChannel: TextChannel) {
 	const recent = await textChannel.messages.fetch({ limit: 50 })
-	const old_lists = recent.filter(
-		(m) =>
-			m.author.id === client.user?.id &&
-			(m.embeds[0]?.title === PLAYERS_EMBED_TITLE)
-	)
+	const old_lists = recent.filter((m) => m.author.id === client.user?.id && m.embeds[0]?.title === PLAYERS_EMBED_TITLE)
 	for (const msg of old_lists.values()) {
 		await msg.delete().catch((err) => log.error(`Failed to delete old player list message: ${err}`))
 	}
@@ -95,13 +116,24 @@ function playerGridBlocks(names: string[], width: number): string[] {
 	return blocks
 }
 
-// builds the player list embed: busiest servers first, unreachable servers last as offline
+// builds the player list embed: busiest sections first, unreachable sections last as offline.
+// a grouped section (Events) lists players from its reachable servers and is only offline when all are down
 function buildPlayersEmbed(servers: db_server[], players: db_online_player[]) {
 	const reachable = servers.filter((s) => !unreachable_servers.has(s.id))
-	const offline = servers.filter((s) => unreachable_servers.has(s.id))
 
-	const server_lists = reachable
-		.map((server) => ({ server, names: players.filter((p) => p.server === server.id).map((p) => p.name) }))
+	const sections = groupServerSections(servers).map((section) => {
+		const live_ids = new Set(section.servers.filter((s) => !unreachable_servers.has(s.id)).map((s) => s.id))
+		return {
+			section,
+			online: live_ids.size > 0,
+			names: players.filter((p) => live_ids.has(p.server)).map((p) => p.name)
+		}
+	})
+	const offline = sections.filter((s) => !s.online).map((s) => s.section)
+
+	const server_lists = sections
+		.filter((s) => s.online)
+		.map(({ section, names }) => ({ server: section, names }))
 		.sort((a, b) => b.names.length - a.names.length)
 	const total_online = server_lists.reduce((sum, s) => sum + s.names.length, 0)
 
